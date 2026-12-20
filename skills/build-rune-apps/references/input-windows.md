@@ -1,5 +1,8 @@
 # Input, focus, accessibility and windows
 
+For AppKit controls inside a Rune layout, SwiftUI hosting and the component
+reuse decision, start with [Native Apple components](native-apple.md).
+
 Upstream: [what exists](upstream/rune/what-exists.md) (focus, key routing,
 chords), [text fields](upstream/rune/text-fields.md),
 [shortcuts and native menus](upstream/rune-shortcuts.md),

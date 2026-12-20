@@ -139,6 +139,36 @@ expect_output "$tmp_dir/rune-patch-broken.txt" "winit: rev 0000000 differs"
 python3 "$rune_skill/scripts/check_rune_patches.py" --print-table "$rune_rev" --rune-root "$rune_root" > "$tmp_dir/rune-table.txt"
 expect_output "$tmp_dir/rune-table.txt" "accesskit_windows = { git = \"https://github.com/anomalyco/rune\", rev = \"$rune_rev\" }"
 
+rune_checker="$rune_skill/scripts/check_rune_patches.py"
+if CARGO_HOME="$tmp_dir/empty-cargo" python3 "$rune_checker" "$rune_app" > "$tmp_dir/rune-offline.txt"; then
+  echo "error: Rune check passed without the upstream manifest" >&2
+  exit 1
+else
+  test "$?" -eq 2
+fi
+expect_output "$tmp_dir/rune-offline.txt" "patch requirements unverified"
+
+rune_modern="$tmp_dir/rune-modern"
+mkdir -p "$rune_modern"
+printf '[workspace]\n' > "$rune_root/Cargo.toml"
+cat > "$rune_modern/Cargo.toml" <<TOML
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "$rune_rev" }
+[patch.crates-io]
+local-crate = { path = "../local-crate" }
+TOML
+python3 "$rune_checker" "$rune_modern" --rune-root "$rune_root" > "$tmp_dir/rune-modern.txt"
+expect_output "$tmp_dir/rune-modern.txt" "ok: one rev"
+python3 "$rune_checker" --print-table "$rune_rev" --rune-root "$rune_root" > "$tmp_dir/rune-empty-table.txt"
+expect_output "$tmp_dir/rune-empty-table.txt" "No Rune patches required"
+if python3 "$rune_checker" "$rune_app" --rune-root "$rune_root" > "$tmp_dir/rune-obsolete.txt"; then
+  echo "error: obsolete Rune patches passed" >&2
+  exit 1
+else
+  test "$?" -eq 1
+fi
+expect_output "$tmp_dir/rune-obsolete.txt" "winit isn't in Rune's table"
+
 paper_output="$tmp_dir/paper-gpui-inspector.txt"
 "$repo_root/skills/paper-to-gpui/scripts/inspect_gpui_project.sh" \
   "$reference_app" > "$paper_output"

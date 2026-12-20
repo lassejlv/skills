@@ -35,15 +35,12 @@ cargo run -- --script scripts/add-task.json --snap out/after.png --at mark:end -
 `../../scripts/validate_reference_app.sh` runs the patch-table check, fmt,
 clippy, tests, every render and the tree assertions.
 
-## Start an app from it
+## Start a new app
 
-1. Copy the folder, rename the package, and change the title and state.
-2. Pin the newest `dev` rev in every `rev = ".."`, then compare the patch table
-   with `../../scripts/check_rune_patches.py --print-table <rev>`.
-3. Match `rust-toolchain.toml` to Rune's at that rev.
-4. Build: Cargo re-resolves Rune at the new rev, and the copied `Cargo.lock`
-   keeps other dependencies at versions known to build. Render every scene
-   before changing anything else.
+Follow [project setup](../../references/project-setup.md) for the chosen
+revision, then port the patterns you need. The four patches here are specific
+to this pin. For [native Apple components](../../references/native-apple.md)
+use a revision that supports `NativeView`; this task list uses drawn controls.
 
 It deliberately leaves out persistence, background work, multiple windows,
 overlays (`rune_kit::root`), bundling and release builds with the `tooling`

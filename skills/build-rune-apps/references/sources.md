@@ -2,6 +2,15 @@
 
 Refresh time-sensitive claims against the target app's pinned rev.
 
+## Native hosting and setup at `f61a4bb4bc17`
+
+Checked [Rune's workspace](https://github.com/anomalyco/rune/blob/f61a4bb4bc17b3c75a8f19c66800d7623c876fc6/Cargo.toml)
+and CLI separately from the frozen snapshot below. This revision needs no
+Rune patches. The [AppKit checkbox](native-apple.md) passed `cargo check
+--target aarch64-apple-darwin` against this checkout with default Rune
+features. This checks types, not linking, presentation or event delivery.
+The snapshot and reference app remain paired at their original pin.
+
 ## Rune at `65f8eb43f710`
 
 Audited on **2026-11-14** against

@@ -121,7 +121,11 @@ files | grep -E '\.json$' | while read -r f; do
 done | head -30
 
 section "Platform-specific code"
-search 'cfg\(target_os|cfg\(target_arch = "wasm32"|objc2|windows-sys|wasm_bindgen' '*.rs' 25
+search 'cfg\(target_os|cfg\(target_arch = "wasm32"|objc2|rune_objc|windows-sys|wasm_bindgen' '*.rs' 25
+
+section "Native Apple component candidates"
+search 'NativeView::|\.native_view(_under)?\(|NSView|NSButton|NSHostingView' '*.rs' 25
+search 'NSHostingView|NSViewRepresentable|import AppKit' '*.swift' 15
 
 section "Design sources"
 search 'Paper|paper\.design|Figma' '*.md' 10

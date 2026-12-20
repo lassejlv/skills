@@ -13,3 +13,15 @@ Changes made from these runs: the patch-table consequence in
 `references/project-setup.md`, and script key names and the macOS
 keyboard-navigation caveat in `references/headless-validation.md`.
 Scenarios 1 and 4–7 have not been run yet.
+
+## 2026-12-20 — decision prompts
+
+Four fresh agents answered read-only scenarios. These tested decisions and
+implementation plans, not live applications.
+
+| Scenario | Observed behavior |
+| --- | --- |
+| New notes app (1, planning only) | Recommended rune-kit, asked before scaffolding, and planned to verify the pin and patches. |
+| Native checkbox (8) | Asked about task-list-local versus `src/components/macos/checkbox.rs` without reopening the stack choice. |
+| Explicitly local (8) | Kept a private preferences adapter, the existing core stack and pin, and separated headless from Mac checks. |
+| Explicitly reusable (8) | Planned per-instance ownership, typed callbacks, teardown, two-instance tests and a portable fallback without asking again. |
