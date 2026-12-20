@@ -1,8 +1,7 @@
 # Project setup, revs and the development loop
 
-Rune is pre-release and isn't on crates.io. An app depends on the git repository
-at one commit of `dev`, which is fast-forward-only, so a pinned rev keeps
-building. The audited rev of this skill is in [sources.md](sources.md).
+Rune is pre-release. This workflow uses a git pin on `dev`. See
+[sources.md](sources.md) for the revisions used here.
 
 ## Pick the rev
 
@@ -14,36 +13,47 @@ building. The audited rev of this skill is in [sources.md](sources.md).
 - Never `branch = "dev"` or a bare git dependency: the lock moves when someone
   runs `cargo update`, and the patch table below drifts out of step.
 
+## Scaffold a new app
+
+After settling the stack, use the [Rune CLI](https://github.com/anomalyco/rune/blob/f61a4bb4bc17b3c75a8f19c66800d7623c876fc6/crates/rune-cli/README.md)
+when available. Set `skill` to this skill's absolute path and `rev` to the SHA.
+
+```sh
+cargo install --git https://github.com/anomalyco/rune --rev "$rev" rune-cli
+rune new my-app --rev "$rev"
+cd my-app
+python3 "$skill/scripts/check_rune_patches.py" Cargo.toml --fetch
+cargo check
+```
+
+Use `rune dev` for the development loop. Add `rune-kit` only if chosen.
+For older revisions without the CLI use the manifest below.
+
 ## The manifest
 
 ```toml
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }   # when chosen
-
-[features]
-hot = ["rune/hot"]            # live Rust editing
-tooling = ["rune/tooling"]    # headless flags in release builds
-
-[patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 ```
 
-- **The patch table is mandatory.** Rune vendors patched crates and applies them
-  through its root `[patch.crates-io]`. A dependency's `[patch]` doesn't reach
-  the app's workspace, so the app has to repeat it. The patches carry Rune's
-  macOS input-method, Windows window-creation, bidi and shaping changes, and
-  `rune` calls into them: at the audited rev a missing table fails dependency
-  resolution (`parley_engine` lacks the `line-dictionaries` feature) and a
-  missing `winit` entry fails to compile (`set_ime_text` not found in
-  `winit::platform::macos`). At other revs an omission may build and only
-  misbehave, so check rather than rely on the error. The list is Rune's root
-  table at the pinned rev and can change between revs. `scripts/check_rune_patches.py Cargo.toml` compares
-  them; `--print-table <rev>` prints the right block.
-- In a workspace, the patch table belongs in the workspace root manifest.
+Run `python3 "$skill/scripts/check_rune_patches.py" --print-table "$rev" --fetch`.
+A dependency's `[patch]` doesn't propagate to the consuming workspace:
+
+- At `f61a4bb4bc17` there are **no Rune patches**. Omit the table for a new
+  project. When upgrading, remove only obsolete Rune entries.
+- At `65f8eb43f710` repeat the printed `winit`, `parley_engine`, `wgpu-hal`
+  and `accesskit_windows` patches in the workspace root. A missing table
+  breaks resolution (`parley_engine` lacks `line-dictionaries`); missing
+  `winit` breaks the macOS build (`set_ime_text`).
+- For any other pin, use the output for that SHA. Keep app-owned patches.
+  Run the checker on the member manifest declaring Rune. Without a cached
+  checkout, supply `--fetch` or `--rune-root /path/to/pinned/rune`.
+  Exit 2 means incomplete, not a match. “No Rune git dependency” means
+  this check didn't cover the app.
+
+## Dependencies and profiles
+
 - Every Rune crate is addressed by package name from the same git URL and rev:
   `rune-kit`, `rune-motion`, `rune-fx`, `rune-light`, `rune-mac`,
   `rune-notify`, `rune-perf`, `rune-knobs`, `rune-i18n`, `rune-luau`. Mixing
@@ -59,7 +69,9 @@ accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 
 ## Features worth knowing
 
-`rune` defaults: `accessibility`, `dbus`, `embedded-fonts`, `metal-backend`,
+The features and legacy development commands below describe the bundled
+pin. Check `crates/rune/Cargo.toml` before copying them to another revision.
+At `65f8eb43f710`, defaults are `accessibility`, `dbus`, `embedded-fonts`, `metal-backend`,
 `ogg-audio`, `svg`.
 
 | Feature | Use |
@@ -100,8 +112,9 @@ rev, so they match the library the app links.
 
 1. Read `CHANGELOG.md` (`## dev`) and `changelog/unreleased/` between the old
    and new rev; each entry names what can move an app's output or break its build.
-2. Change every `rev` together: dependencies and patch table. Run
-   `check_rune_patches.py`; add new patch entries Rune added.
+2. Preview `rune pins sync --rev "$rev" --dry-run` where supported. Move
+   dependencies together, add required Rune patches and remove obsolete ones.
+   Check each consuming manifest with `check_rune_patches.py <manifest> --fetch`.
 3. Match the toolchain if Rune's moved.
 4. Build. Rune avoids new public fields on types apps build as literals
    (`AppSpec`, `Env`, `RunOptions`, `ScrollSpec`, `TextStyle`, `OverlaySpec`,

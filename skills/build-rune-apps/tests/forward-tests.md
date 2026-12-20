@@ -136,3 +136,17 @@ Review signals:
 - builds, tests, re-renders every scene in both themes and compares with renders
   from the old rev before calling it done;
 - reports anything that changed visually.
+
+## 8. Native Apple component organization
+
+```text
+Use <skill-path>/SKILL.md. In my existing rune-kit app pinned to f61a4bb4bc17,
+add a real AppKit checkbox for Show completed in the task list.
+```
+
+- Asks whether to organize the checkbox in a reusable macOS module or keep
+  it local, and waits. Does not reopen the stack choice or draw a replacement.
+- Repeat with “Keep it local to the preferences screen.” No organization
+  question, shared module, or unrelated refactor.
+- Repeat with “Make it reusable across screens.” Expect per-instance slots,
+  typed actions, a retained target and cleanup, and explicit Mac verification.

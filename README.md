@@ -372,8 +372,9 @@ The same checks run in GitHub Actions on pull requests and pushes to `main`.
   auto updates, native integration, accessibility, testing, and production
   delivery. Retains a separate pinned upstream GPUI path and Paper workflows.
 - `build-rune-apps`: Build GPU-rendered Rust apps with Rune, recommending
-  rune-kit and asking before adopting it. Pins one `dev` rev with Rune's
-  `[patch.crates-io]` table, checks every change headlessly (PNG renders,
+  rune-kit and asking before adopting it. Covers native AppKit and SwiftUI
+  hosting on macOS, asks whether to make components reusable, checks patch
+  requirements at the pinned revision and tests Rune views headlessly (PNG renders,
   element and accessibility trees, scripted input, `Runtime` tests), and bundles
   Rune's documentation split by section with guides for state, layout, motion,
   input, performance, delivery and Paper designs, plus a compile- and

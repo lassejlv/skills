@@ -15,11 +15,12 @@ if [ -z "$out" ]; then
   trap 'rm -r "$out"' EXIT
 fi
 mkdir -p "$out"
+out="$(cd "$out" && pwd -P)"
 
 fail() { echo "error: $*" >&2; exit 1; }
 
 cd "$app"
-python3 "$skill_dir/scripts/check_rune_patches.py" Cargo.toml
+python3 "$skill_dir/scripts/check_rune_patches.py" Cargo.toml --fetch
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
@@ -31,15 +32,24 @@ for scene in empty many hide-done draft; do
   grep -qx "$scene" <<<"$scenes" || fail "scene $scene is missing from --list-scenes"
 done
 
-"$bin" --snap "$out/default-light.png" --theme light --scale 2 >/dev/null
-"$bin" --snap "$out/default-dark.png" --theme dark --scale 2 >/dev/null
-"$bin" --snap "$out/many-dark.png" --scene many --theme dark --scale 2 >/dev/null
-"$bin" --snap "$out/empty-light.png" --scene empty --theme light --scale 2 >/dev/null
+renders=(after)
+render_scene() {
+  local scene="$1" theme
+  shift
+  for theme in light dark; do
+    renders+=("$scene-$theme")
+    "$bin" --snap "$out/$scene-$theme.png" --theme "$theme" --scale 2 "$@" >/dev/null
+  done
+}
+render_scene default
+for scene in empty many hide-done draft; do
+  render_scene "$scene" --scene "$scene"
+done
 "$bin" --tree "$out/tree.json" >/dev/null
 "$bin" --script scripts/add-task.json --snap "$out/after.png" --at mark:end --scale 2 >/dev/null
 "$bin" --script scripts/add-task.json --tree "$out/after.json" --at mark:end >/dev/null
 
-for png in default-light default-dark many-dark empty-light after; do
+for png in "${renders[@]}"; do
   [ -s "$out/$png.png" ] || fail "$png.png was not written"
   [ "$(head -c 8 "$out/$png.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] || fail "$png.png is not a PNG"
 done

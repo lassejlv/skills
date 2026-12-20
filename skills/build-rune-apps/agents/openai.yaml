@@ -1,7 +1,7 @@
 interface:
   display_name: "Build Rune Apps"
   short_description: "Build GPU-rendered Rust apps with Rune and rune-kit"
-  default_prompt: "Use $build-rune-apps to build or review a Rune app; recommend rune-kit and ask before adopting it, pin one dev rev with Rune's patch table, and check every change headlessly with --snap, --tree and --script."
+  default_prompt: "Use $build-rune-apps to build or review a Rune app. Ask before adopting rune-kit and before choosing reusable versus screen-local native Apple components. Verify the pinned revision, test Rune views headlessly and check native controls on macOS."
 
 dependencies:
   tools:

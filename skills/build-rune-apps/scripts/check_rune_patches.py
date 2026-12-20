@@ -5,9 +5,8 @@
     check_rune_patches.py path/to/Cargo.toml --fetch
     check_rune_patches.py --print-table <rev>         # the block to paste for a rev
 
-Rune applies patched crates (winit, parley_engine, wgpu-hal, accesskit_windows at the
-time of writing) through its root [patch.crates-io]. A dependency's [patch] doesn't
-reach the app's workspace, so the app repeats the table from the same rev. This checks:
+Some Rune revisions require patched crates; others need none. A dependency's
+[patch] doesn't reach the app's workspace. This checks:
 
 - every Rune git dependency names one explicit rev (no branch, no floating HEAD);
 - the patch table lists exactly the crates Rune's root table lists at that rev;
@@ -97,9 +96,13 @@ def print_table(rev: str, rune_root: Path | None, fetch: bool) -> int:
         print(f"error: Rune's Cargo.toml at {rev} isn't available locally; pass --fetch or --rune-root", file=sys.stderr)
         return 2
     root, origin = found
+    names = expected_patches(root)
+    if not names:
+        print(f"# No Rune patches required at {rev} (from {origin})")
+        return 0
     print(f"# Rune's [patch.crates-io] at {rev} (from {origin})")
     print("[patch.crates-io]")
-    for name in expected_patches(root):
+    for name in names:
         print(f'{name} = {{ git = "https://github.com/anomalyco/rune", rev = "{rev}" }}')
     return 0
 
@@ -149,13 +152,13 @@ def check(manifest_path: Path, rune_root: Path | None, fetch: bool) -> int:
         if rev and spec.get("rev") != rev:
             problems.append(f"[patch.crates-io] {name}: rev {spec.get('rev') or spec.get('branch') or 'missing'} differs from the dependency rev {rev}")
 
+    verified = False
     if rev:
         found = rune_root_manifest(rev, rune_root, fetch)
         if found is None:
-            notes.append(f"Rune's root Cargo.toml at {rev[:12]} isn't available locally (build once, or pass --fetch); compared revs only")
-            if not rune_patches:
-                problems.append(f"{root_path}: no [patch.crates-io] entries for Rune")
+            notes.append(f"Rune's root Cargo.toml at {rev[:12]} isn't available locally; pass --fetch or --rune-root")
         else:
+            verified = True
             expected = expected_patches(found[0])
             for name in expected:
                 if name not in patches:
@@ -189,8 +192,11 @@ def check(manifest_path: Path, rune_root: Path | None, fetch: bool) -> int:
         for problem in problems:
             print(f"- {problem}")
         if rev:
-            print(f"fix: run `{Path(sys.argv[0]).name} --print-table {rev}` and replace the table")
+            print(f"compare: `{Path(sys.argv[0]).name} --print-table {rev} --fetch`; preserve non-Rune patches")
         return 1
+    if not verified:
+        print("incomplete: compared revs only; patch requirements unverified")
+        return 2
     print("ok: one rev, and the patch table matches Rune's")
     return 0
 
@@ -202,11 +208,15 @@ def main() -> int:
     parser.add_argument("--rune-root", type=Path, help="a Rune checkout at the pinned rev")
     parser.add_argument("--fetch", action="store_true", help="read Rune's Cargo.toml from GitHub when no local copy exists")
     args = parser.parse_args()
-    if args.print_table:
-        return print_table(args.print_table, args.rune_root, args.fetch)
-    if not args.manifest:
-        parser.error("pass a Cargo.toml (or --print-table REV)")
-    return check(args.manifest, args.rune_root, args.fetch)
+    try:
+        if args.print_table:
+            return print_table(args.print_table, args.rune_root, args.fetch)
+        if not args.manifest:
+            parser.error("pass a Cargo.toml (or --print-table REV)")
+        return check(args.manifest, args.rune_root, args.fetch)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        print(f"error: cannot verify manifests: {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

@@ -1,28 +1,30 @@
 ---
 name: build-rune-apps
-description: Build, scaffold, refactor, debug, review, and validate native GPU-rendered Rust apps with Rune (github.com/anomalyco/rune) for macOS, Windows, Linux, and the web. Recommends rune-kit components and asks before adopting them, pins one dev rev with Rune's matching [patch.crates-io] table, and checks every change headlessly by rendering PNGs, reading the element and accessibility tree, and driving scripted input. Bundles Rune's core, rune-kit, motion, effects, shortcuts, web, and Mac-app documentation split by section, plus app-model, layout, input, performance, platform delivery, Paper translation, testing, and examples guides, a compile-checked reference app, and project and patch-table checkers. Use for any Rune view, window, component, motion, state, packaging, or test work, including a Paper design rendered with Rune.
+description: Build, debug, review and test Rust apps with Rune (anomalyco/rune) and rune-kit. Use for scaffolding, revision upgrades, views, state, motion, input, windows, Paper designs, headless testing, packaging and native Apple components on macOS (AppKit, SwiftUI, NativeView).
 ---
 
 # Build Rune Apps
 
-Build native apps whose every pixel Rune draws, with state the app owns, motion
-the framework animates, and evidence from headless renders of the real view.
+Rune draws the app's own views. On macOS it can also host real Apple controls
+on revisions with `NativeView`. Validate the Rune view headlessly and the
+native controls in a real window.
 **Recommend rune-kit for standard controls, and ask before adopting it.**
 rune-kit sits on top of core `rune`; it does not replace its views, layout or
 renderer.
 
 Rune is pre-release. Apps pin a commit of its `dev` branch, and its APIs move
 between commits. The [bundled documentation](references/upstream/index.md) is a
-snapshot of every Markdown guide in the repository at one rev, split by section.
-Read only the sections a task needs.
+snapshot at `65f8eb43f710`, not the latest API. Read only the sections a task
+needs and check newer features against the app's pin.
 
 ## Choose the stack first
 
 1. Inspect repository instructions, dirty state, the manifest, lockfile, pinned
    Rune rev, patch table, features, toolchain, entry point, scenes, tests and
-   theme. `scripts/inspect_rune_project.sh /path/to/app` prints a read-only
-   inventory; `scripts/check_rune_patches.py /path/to/app/Cargo.toml` checks the
-   patch table against Rune's at the pinned rev.
+   theme. `bash scripts/inspect_rune_project.sh /path/to/app` prints a read-only
+   inventory; `python3 scripts/check_rune_patches.py /path/to/app/Cargo.toml` checks the
+   patch table against Rune's at the pinned rev. If incomplete, pass `--fetch`
+   or `--rune-root /path/to/pinned/rune`.
 2. Honor a choice already made in this conversation or the project. An app that
    depends on `rune-kit` has chosen it; an app with its own hand-built controls
    and palette (often from a Paper design) has chosen core `rune`. Do not ask
@@ -41,10 +43,29 @@ Read only the sections a task needs.
    scoped fix in an existing app needs no stack decision.
 4. Pin one rev. A new app takes the newest `dev` commit (record its SHA and
    date); an existing app keeps its rev unless the task is an upgrade. Every
-   Rune crate and every `[patch.crates-io]` entry names the same rev. See
+   Rune crate and required Rune patch uses that rev. Some revisions require
+   **no** patches. Preserve unrelated workspace patches. See
    [project setup](references/project-setup.md).
 
 The choice applies to creating or adopting a stack, not to each ordinary edit.
+
+## Ask about native component reuse
+
+Before implementing native Apple components in a Rune app, read
+[Native Apple components](references/native-apple.md) and inspect existing
+wrappers. Unless the user already chose, ask **before writing the bridge or
+reorganizing files**, even when the rune-kit decision is settled:
+
+> Do you want me to organize these native Apple controls into reusable macOS
+> components for other screens, or keep them local to this screen?
+
+Name the controls and proposed module in the question. Wait for the answer;
+continue read-only inspection meanwhile. Apply the choice across the project
+without asking for every control. Reuse existing wrappers where applicable;
+don't move unrelated components or create a separate crate without approval.
+Skip this question for reviews, bug fixes that don't introduce components,
+and calls to existing system services such as Open or Save. An explicit AppKit
+request settles the control choice, not its organization.
 
 ## Core contract
 
@@ -87,6 +108,7 @@ The choice applies to creating or adopting a stack, not to each ordinary edit.
 | State, view, handlers, `poll`, app lifetime, background work, modes | [App model](references/app-model.md) | [App lifetime](references/upstream/rune/app-lifetime.md), [state machines](references/upstream/rune/state-machines.md), [Latest](references/upstream/rune/requests-off-the-main-thread.md), [Rune's agent rules](references/upstream/agents.md) |
 | Layout, styling, tokens, colour, themes, fonts, icons, images, scrolling, lists | [Layout and style](references/layout-style.md) | [What exists](references/upstream/rune/what-exists.md), [rich text and scrolling](references/upstream/rune/rich-text-scrolling-and-app-hooks.md), [high-frequency values](references/upstream/rune/high-frequency-values.md) |
 | Components, kit theme, app shell, sidebar, tree, table, markdown | [rune-kit](references/kit.md) | [Use](references/upstream/kit/use.md), [components](references/upstream/kit/components.md), [app shell](references/upstream/kit/app-shell.md), [tree and table](references/upstream/kit/tree-and-table.md), [markdown](references/upstream/kit/markdown.md) |
+| Native Apple controls, NSView, SwiftUI hosting, macOS component reuse | [Native Apple components](references/native-apple.md) | [Input and windows](references/input-windows.md), [headless validation](references/headless-validation.md) |
 | Springs, presence, shared-element motion, live values, choreography | [Motion](references/motion.md) | [rune-motion](references/upstream/rune-motion.md), [shared-element motion](references/upstream/rune/shared-element-motion.md), [finite choreography](references/upstream/rune/finite-choreography.md), [motion audit](references/upstream/scripts-motion-audit.md) |
 | Focus, keys, shortcuts, text fields, IME, clipboard, menus, dialogs, drag and drop | [Input and windows](references/input-windows.md) | [Text fields](references/upstream/rune/text-fields.md), [shortcuts and menus](references/upstream/rune-shortcuts.md), [menus](references/upstream/rune/pop-up-and-context-menus.md), [file dialogs](references/upstream/rune/file-dialogs.md) |
 | Windows, overlays, panels, tray, chrome, materials, effects, video | [Input and windows](references/input-windows.md) | [Multiple windows](references/upstream/rune/multiple-windows-and-overlays.md), [window chrome](references/upstream/rune/window-chrome-and-shell-controls.md), [system materials](references/upstream/rune/system-materials.md), [rune-fx](references/upstream/rune-fx.md), [rune-light](references/upstream/rune-light.md) |
@@ -101,9 +123,9 @@ The choice applies to creating or adopting a stack, not to each ordinary edit.
 
 After the stack is settled:
 
-1. Start from [the reference app](assets/reference-app/README.md): copy it, rename
-   the package, set the rev everywhere, and run
-   `scripts/check_rune_patches.py --print-table <rev>` for the patch table.
+1. For new projects follow [project setup](references/project-setup.md) to
+   scaffold at the chosen revision. Use [the reference app](assets/reference-app/README.md)
+   for rune-kit patterns, not as a current manifest.
    Match the toolchain to Rune's `rust-toolchain.toml` at that rev or newer.
 2. Shape state first: domain data, ids, selection, drafts (`TextEdit`), open
    overlays, modes as enums. Give `AppSpec` a `scenes` entry for every state
@@ -158,7 +180,7 @@ rev; `scripts/validate_reference_app.sh` repeats those checks.
 ```sh
 python3 scripts/sync_rune_docs.py --rev dev   # refresh the snapshot at the newest dev commit
 python3 scripts/sync_rune_docs.py --check     # offline coverage and hash check
-scripts/validate_reference_app.sh             # build, test, lint and render the reference app
+bash scripts/validate_reference_app.sh        # build, test, lint and render the reference app
 ```
 
 When the rev moves, refresh the snapshot and the reference app together, read

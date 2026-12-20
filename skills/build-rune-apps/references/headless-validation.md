@@ -115,6 +115,10 @@ let tree = rt.accessibility_json().to_string();
 
 ## What headless can't prove
 
+For [hosted Apple controls](native-apple.md), assert slot placement with
+`Runtime::native_views()`. A PNG or tree can show the Rune host without the
+AppKit child. Verify native drawing, target/action, focus and VoiceOver on a Mac.
+
 Native IME candidate windows, system clipboard, real menus and file dialogs,
 drag and drop with other apps, multi-monitor placement, window-manager
 behaviour, GPU presentation and pacing, VoiceOver/Narrator speech, and system
