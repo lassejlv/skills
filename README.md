@@ -53,6 +53,7 @@ npx skills add lassejlv/skills --skill mentor-mode
 npx skills add lassejlv/skills --skill project-board
 npx skills add lassejlv/skills --skill use-svgl
 npx skills add lassejlv/skills --skill design-with-intent
+npx skills add lassejlv/skills --skill bloodbath
 ```
 
 You can also install from the full GitHub URL:
@@ -90,6 +91,7 @@ npx skills add https://github.com/lassejlv/skills --skill mentor-mode
 npx skills add https://github.com/lassejlv/skills --skill project-board
 npx skills add https://github.com/lassejlv/skills --skill use-svgl
 npx skills add https://github.com/lassejlv/skills --skill design-with-intent
+npx skills add https://github.com/lassejlv/skills --skill bloodbath
 ```
 
 For local development from this checkout:
@@ -128,6 +130,7 @@ npx skills add . --skill mentor-mode
 npx skills add . --skill project-board
 npx skills add . --skill use-svgl
 npx skills add . --skill design-with-intent
+npx skills add . --skill bloodbath
 ```
 
 ## Layout
@@ -285,6 +288,12 @@ skills/
     SKILL.md
     references/          # worked example taken through every step
     agents/
+  bloodbath/
+    SKILL.md
+    scripts/             # compiles every Blood block and example app
+    references/
+    examples/            # CLI, HTTP + SQLite, terminal UI and WebAssembly apps
+    agents/
 ```
 
 ## Validate
@@ -317,6 +326,13 @@ skills/build-rune-apps/scripts/validate_reference_app.sh
 ```
 
 The same checks run in GitHub Actions on pull requests and pushes to `main`.
+
+The Blood skill compiles its own examples. This needs a Blood compiler and does
+not run in GitHub Actions:
+
+```sh
+skills/bloodbath/scripts/check-skill.sh
+```
 
 ## Skills
 
@@ -418,3 +434,8 @@ The same checks run in GitHub Actions on pull requests and pushes to `main`.
   patterns: an intent brief per surface, a named job for every element, and
   checks for misplaced complexity, explaining onboarding, sidebar-only
   navigation, and design with no position.
+- `bloodbath`: Build, test, debug, review and ship apps in the Blood language,
+  checked against Blood 0.0.19. Four complete apps to copy (CLI, HTTP API on
+  SQLite, terminal UI, WebAssembly), guides from installation to a static binary,
+  what Blood can't do yet, and a script that compiles every example to show what
+  a newer version has changed.

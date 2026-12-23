@@ -1,0 +1,48 @@
+/// The HTTP contract. `@derive(http.Api)` writes the router (`Links.App`), a typed client
+/// (`Links.Client`) and the OpenAPI document (`Links.contract().openapi()`) from this service.
+namespace links
+
+@derive(std.Json, Eq, Show, sql.Row)
+pub struct Link {
+    id: i64,
+    url: str,
+    hits: i64,
+}
+
+@derive(std.Json)
+pub struct NewLink {
+    url: str,
+}
+
+@derive(Copy, Eq, Show)
+pub enum ApiError {
+    NotFound,
+    BadUrl,
+    Store,
+}
+
+impl http.Status for ApiError {
+    fn status(e: Self) -> u16 {
+        match e {
+            .NotFound => 404,
+            .BadUrl => 400,
+            .Store => 500,
+        }
+    }
+}
+
+@derive(http.Api)
+@http.api(summary: "Short links")
+pub service Links {
+    @http.get(path: "/links")
+    fn list() -> Vec<Link> fails { ApiError }
+
+    @http.post(path: "/links", status: 201)
+    fn create(input: NewLink) -> Link fails { ApiError }
+
+    @http.delete(path: "/links/{id}")
+    fn remove(id: i64) fails { ApiError }
+
+    @http.get(path: "/r/{id}")
+    fn follow(id: i64) -> http.With<()> fails { ApiError }
+}

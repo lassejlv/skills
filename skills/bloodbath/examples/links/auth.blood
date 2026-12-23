@@ -1,0 +1,24 @@
+/// Who may write. Reading and following links is open; changing them takes the bearer token.
+namespace links
+
+priv fn is_read(method: http.Method) -> bool {
+    match method {
+        .Get => true,
+        .Head => true,
+        .Options => true,
+        _ => false,
+    }
+}
+
+/// Refuses a write without the token, before its body is read. `ct_eq` compares in constant
+/// time, so the answer does not leak how much of a guess was right.
+pub layer WriteToken(move token: str): http.Exchange needs { http.Exchange } {
+    fn check_head(meta: http.RequestMeta, req: http.Request) -> http.ExchangeHeadVerdict {
+        let given = req.bearer() ?? ""
+        if is_read(req.method()) || std.crypto.ct_eq(given, token) {
+            return http.Exchange.check_head(meta, req)
+        }
+        .Reply(http.Response.error_json(401, "unauthorized", "a bearer token is required"))
+    }
+    ..
+}

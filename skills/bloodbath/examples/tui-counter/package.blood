@@ -1,0 +1,11 @@
+Package {
+    name: "counter"
+    toolchain: "0.0.19"
+    entry: "counter.main"
+    deps: [
+        Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }
+        Dep { name: "terminal", source: .Blood, caps: [.Env], allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {}
+}

@@ -1,0 +1,55 @@
+/// `Links` answered from SQL. It names `sql.Db`, not SQLite, so tests hand it a database in memory.
+namespace links
+
+const MIGRATIONS: [sql.Migration; 1] = [
+    sql.Migration {
+        version: 1,
+        name: "create links",
+        up: "CREATE TABLE links(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)",
+    },
+]
+
+/// Applies what is missing and answers how many migrations ran.
+pub fn migrate() -> u64 needs { sql.Db } fails { sql.Error } {
+    sql.migrate(MIGRATIONS)?
+}
+
+/// Logs the cause and gives the client a plain 500.
+priv fn store_failed(e: sql.Error) -> ApiError needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("links: store: ${std.text.show(e)}")
+    .Store
+}
+
+pub fn is_web_url(url: str) -> bool {
+    url.starts_with("https://") || url.starts_with("http://")
+}
+
+pub layer LinksInSql: Links needs { sql.Db, std.sys.Stdio } {
+    fn list() -> Vec<Link> fails { ApiError } {
+        sql"SELECT id, url, hits FROM links ORDER BY id".query_as<Link>() catch {
+            e => fail store_failed(e),
+        }
+    }
+
+    fn create(input: NewLink) -> Link fails { ApiError } {
+        if !is_web_url(input.url) { fail .BadUrl }
+        sql"INSERT INTO links(url) VALUES(${input.url}) RETURNING id, url, hits".returning_one<Link>() catch {
+            e => fail store_failed(e),
+        }
+    }
+
+    fn remove(id: i64) fails { ApiError } {
+        let removed = sql"DELETE FROM links WHERE id = $id".exec() catch {
+            e => fail store_failed(e),
+        }
+        if removed == 0 { fail .NotFound }
+    }
+
+    fn follow(id: i64) -> http.With<()> fails { ApiError } {
+        let hit = sql"UPDATE links SET hits = hits + 1 WHERE id = $id RETURNING id, url, hits".returning_opt<Link>() catch {
+            e => fail store_failed(e),
+        }
+        let .Some(link) = hit else { fail .NotFound }
+        http.With.new(302, ()).with_header("Location", link.url)
+    }
+}
