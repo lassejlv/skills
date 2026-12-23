@@ -1,0 +1,59 @@
+namespace stint
+
+/// A wall clock pinned to `at_s`, because `std.sys.Clock.Fixed` always reads zero.
+priv layer WallAt(at_s: i64): std.sys.Clock needs { std.sys.Clock } {
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: at_s * 1_000_000_000 } }
+    ..
+}
+
+test "a journal survives a round trip" {
+    let entries = [
+        Entry { project: "api", start_s: 0, stop_s: .Some(60) },
+        Entry { project: "docs", start_s: 90, stop_s: .None },
+    ]
+    assert parse(render(entries))? == entries
+}
+
+test "a bad line is reported by number" {
+    let result = try parse("{\"project\":\"api\",\"start_s\":1}\nnot json\n")
+    assert result is .Err(JournalError.BadLine { line: 2, .. })
+}
+
+test "totals add up per project, longest first" {
+    let entries = [
+        Entry { project: "docs", start_s: 0, stop_s: .Some(60) },
+        Entry { project: "api", start_s: 60, stop_s: .Some(400) },
+        Entry { project: "docs", start_s: 400, stop_s: .None },
+    ]
+    let rows = totals(entries, 500)
+    assert rows == [Total { project: "api", seconds: 340 }, Total { project: "docs", seconds: 160 }]
+}
+
+test "human durations" {
+    assert human(5025) == "1h 23m"
+    assert human(0) == "0h 0m"
+}
+
+test "start, stop and report end to end" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Clock.Fixed } {
+        provide { WallAt(1000) } { assert run_or_report(.Start("api"), "/j") == 0 }
+        provide { WallAt(1000 + 5025) } { assert run_or_report(.Stop, "/j") == 0 }
+        assert run_or_report(.Report(true), "/j") == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "started api\nstopped api after 1h 23m\n[{\"project\":\"api\",\"seconds\":5025}]\n"
+    }
+}
+
+test "a second start fails and leaves the journal alone" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Clock.Fixed } {
+        assert run_or_report(.Start("api"), "/j") == 0
+        assert run_or_report(.Start("docs"), "/j") == 1
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("already tracking api")
+        assert load("/j")?.len() == 1
+    }
+}
+
+test "argv decodes to commands" {
+    assert cli.parse<Cli>(["start", "api"])? is .Start(_)
+    assert cli.parse<Cli>(["report", "--json"])? is .Report(true)
+    assert (try cli.parse<Cli>(["start"])) is .Err(_)
+}

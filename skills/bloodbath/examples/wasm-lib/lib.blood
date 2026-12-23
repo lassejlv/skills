@@ -1,0 +1,10 @@
+namespace bytesum
+
+@export("sum_bytes")
+pub fn sum_bytes(data: [u8]) -> u64 {
+    let total: u64 = 0
+    for b in data { total += b.to_u64() }
+    total
+}
+
+test "sums" { assert sum_bytes(b"\x01\x02\x03") == 6 }

@@ -1,0 +1,73 @@
+namespace links
+
+/// A POST the way a browser or curl sends it.
+priv fn post_json(path: str, body: str) -> http.TestReq {
+    http.TestReq.post(path).bearer("s3cret").header("Content-Type", "application/json").body_text(body)
+}
+
+test "create, follow, list and remove through the router, without a socket" {
+    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+        let _ = migrate()?
+        provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
+            let srv = http.TestServer.new()?
+
+            let made = srv.call(post_json("/links", r#"{"url":"https://blood-lang.org"}"#))
+            assert made.status == 201
+            assert made.json<Link>()? == Link { id: 1, url: "https://blood-lang.org", hits: 0 }
+
+            let hop = srv.get("/r/1")
+            assert hop.status == 302
+            assert hop.header("Location") == .Some("https://blood-lang.org")
+            assert srv.get("/links").json<Vec<Link>>()?[0].hits == 1
+
+            assert srv.call(http.TestReq.delete("/links/1").bearer("s3cret")).status == 204
+            assert srv.get("/r/1").status == 404
+        }
+    }
+}
+
+test "bad input is the caller's fault" {
+    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+        let _ = migrate()?
+        provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
+            let srv = http.TestServer.new()?
+            assert srv.call(post_json("/links", "{nope")).status == 422
+            assert srv.call(post_json("/links", r#"{"url":"javascript:alert(1)"}"#)).status == 400
+            assert srv.get("/r/abc").status == 404
+        }
+    }
+}
+
+test "writing takes the token, reading does not" {
+    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+        let _ = migrate()?
+        provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
+            let srv = http.TestServer.new()?
+            let link = NewLink { url: "https://a.example" }
+            assert srv.call(http.TestReq.post("/links").json(link)).status == 401
+            assert srv.call(http.TestReq.post("/links").bearer("guess").json(link)).status == 401
+            assert srv.get("/links").json<Vec<Link>>()?.is_empty()
+            assert srv.call(http.TestReq.post("/links").bearer("s3cret").json(link)).status == 201
+        }
+    }
+}
+
+test "the generated client reaches the same handlers" {
+    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+        let _ = migrate()?
+        provide { LinksInSql, Links.App, http.Call.Loopback } {
+            let client = Links.Client { base: "http://local" }
+            assert client.create(NewLink { url: "https://a.example" })?.id == 1
+            assert client.create(NewLink { url: "https://b.example" })?.id == 2
+            assert client.list()?.len() == 2
+            assert (try client.follow(9)) is .Err(http.ClientError.Response { status: 404, .. })
+        }
+    }
+}
+
+test "migrating twice applies nothing the second time" {
+    provide { sql.sqlite.Memory } {
+        assert migrate()? == 1
+        assert migrate()? == 0
+    }
+}

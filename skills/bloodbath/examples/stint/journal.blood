@@ -1,0 +1,99 @@
+/// The domain: entries, the one-JSON-object-per-line journal, and pure totals.
+/// Only `load` and `save` touch a service, so everything else tests without one.
+namespace stint
+
+/// One stretch of work. `stop` is absent while the clock is running.
+@derive(std.Json, Eq, Show)
+pub struct Entry {
+    project: str,
+    start_s: i64,
+    @std.Json(omit_empty: true)
+    stop_s: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Total {
+    project: str,
+    seconds: i64,
+}
+
+pub enum JournalError {
+    AlreadyRunning { project: str },
+    NothingRunning,
+    BadLine { line: u64, why: str },
+}
+
+pub fn parse(text: str) -> Vec<Entry> fails { JournalError } {
+    let entries: Vec<Entry> = []
+    let line_no: u64 = 0
+    for line in text.lines() {
+        line_no += 1
+        if line.trim().is_empty() { continue }
+        let entry = std.json.decode<Entry>(line) catch {
+            bad => fail .BadLine { line: line_no, why: bad.format() },
+        }
+        entries.push(entry)
+    }
+    entries
+}
+
+pub fn render(entries: [Entry]) -> str {
+    let out: str = ""
+    for entry in entries {
+        out.push(std.json.encode(entry))
+        out.push("\n")
+    }
+    out
+}
+
+/// The index of the running entry, if any.
+pub fn running(entries: [Entry]) -> Option<u64> {
+    entries.find_index { entry => entry.stop_s is .None }
+}
+
+pub fn start(mut entries: Vec<Entry>, project: str, now_s: i64) fails { JournalError } {
+    if running(entries) is .Some(i) {
+        fail .AlreadyRunning { project: entries[i].project.clone() }
+    }
+    entries.push(Entry { project: project.clone(), start_s: now_s, stop_s: .None })
+}
+
+/// Stops the running entry and returns a copy of it.
+pub fn stop(mut entries: Vec<Entry>, now_s: i64) -> Entry fails { JournalError } {
+    let .Some(i) = running(entries) else { fail .NothingRunning }
+    entries[i].stop_s = .Some(now_s)
+    entries[i].clone()
+}
+
+/// Seconds per project, longest first. A running entry counts up to `now_s`.
+pub fn totals(entries: [Entry], now_s: i64) -> Vec<Total> {
+    let by_project: Map<str, i64> = Map.new()
+    for entry in entries {
+        let spent = (entry.stop_s ?? now_s) - entry.start_s
+        let so_far = by_project.get(entry.project) ?? 0
+        by_project.insert(entry.project.clone(), so_far + spent)
+    }
+    let out: Vec<Total> = []
+    by_project.for_each { project, seconds =>
+        out.push(Total { project: project.clone(), seconds })
+    }
+    out.sort_by { a, b => b.seconds.cmp(a.seconds) }
+    out
+}
+
+/// `5025` as `1h 23m`.
+pub fn human(seconds: i64) -> str {
+    "${seconds / 3600}h ${seconds % 3600 / 60}m"
+}
+
+/// A missing journal is an empty one; every other read error is reported.
+pub fn load(path: str) -> Vec<Entry>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, JournalError }
+{
+    if !std.sys.Fs.exists(path)? { return [] }
+    parse(std.sys.Fs.read_text(path)?)?
+}
+
+pub fn save(path: str, entries: [Entry]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic(path, render(entries))?
+}

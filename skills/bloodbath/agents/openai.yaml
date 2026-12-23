@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bloodbath"
+  short_description: "Build and ship apps in the Blood language"
+  default_prompt: "Use $bloodbath to build, debug or review a Blood app, and prove it by running it."

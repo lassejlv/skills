@@ -1,0 +1,77 @@
+/// The program: argv in, exit status out. `run` holds every effect behind services, so the
+/// tests drive the same code `main` does.
+namespace stint
+
+/// Track time from the terminal.
+@derive(cli.Command)
+pub enum Cli {
+    @cli.Command(help: "Start the clock on a project")
+    Start {
+        @cli.Command(positional: true, help: "Project name")
+        project: str,
+    },
+    @cli.Command(help: "Stop the clock")
+    Stop,
+    @cli.Command(help: "Show time per project, longest first")
+    Report {
+        @cli.Command(help: "Print JSON")
+        json: bool,
+    },
+}
+
+pub fn run(command: Cli, path: str) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, JournalError }
+{
+    let now_s = std.sys.Clock.wall().ns / 1_000_000_000
+    let entries = load(path)?
+    match command {
+        .Start(project) => {
+            start(mut entries, project, now_s)?
+            save(path, entries)?
+            std.sys.Stdio.write_out("started $project\n")?
+        }
+        .Stop => {
+            let done = stop(mut entries, now_s)?
+            save(path, entries)?
+            let spent = human((done.stop_s ?? now_s) - done.start_s)
+            std.sys.Stdio.write_out("stopped ${done.project} after $spent\n")?
+        }
+        .Report(json) => {
+            let rows = totals(entries, now_s)
+            if json {
+                std.sys.Stdio.write_out("${std.json.encode(rows)}\n")?
+            } else {
+                for row in rows {
+                    std.sys.Stdio.write_out("${human(row.seconds)}  ${row.project}\n")?
+                }
+            }
+        }
+    }
+    0
+}
+
+/// `run` with every failure turned into a message on stderr and status 1.
+pub fn run_or_report(command: Cli, path: str) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+{
+    let message = try {
+        return run(command, path)?
+    } catch {
+        JournalError.AlreadyRunning { project } => "already tracking $project; run `stint stop` first",
+        JournalError.NothingRunning => "nothing is running",
+        JournalError.BadLine { line, why } => "$path:$line: $why",
+        std.sys.IoError { .. } => "cannot read or write $path",
+        std.Malformed { .. } => "$path is not UTF-8",
+    }
+    std.sys.Stdio.eprintln("stint: $message")
+    1
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Env } {
+    let command = cli.try_parse_env_as<Cli>("stint", "0.1.0") catch {
+        usage => return cli.report(usage),
+    }
+    let path = std.sys.Env.var("STINT_FILE") ?? "stint.jsonl"
+    run_or_report(command, path)
+}

@@ -1,0 +1,53 @@
+namespace counter
+
+@derive(Copy, Eq)
+pub enum Msg { Add, Reset }
+
+@derive(Copy)
+pub struct State { n: u64 = 0 }
+
+fn draw(mut s: State, mut v: tui.View<Msg>) {
+    v.col { mut v =>
+        v.text("count: ${s.n}")
+        v.button("add", "Add", .Add)
+        v.button("reset", "Reset", .Reset)
+        v.text("tab moves, enter presses, q quits")
+    }
+}
+
+fn on(mut s: State, move msg: Msg) -> tui.Action {
+    match msg {
+        .Add => { s.n += 1 }
+        .Reset => { s.n = 0 }
+    }
+    .Redraw
+}
+
+fn on_event(mut _s: State, event: terminal.Event, _rx: [u8]) -> tui.Action {
+    if event is .Key { code, .. } && code == 'q' { .Quit } else { .None }
+}
+
+pub fn main() -> u8 {
+    provide { std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, std.sys.SystemEnv } {
+        let config = tui.RunConfig { title: "counter" }
+        let rt = tui.Runtime.new<Msg>(80, 24, .Dark, terminal.caps_from_env(), config)
+        let state = State {}
+        let wake = terminal.WakeChannel.open()
+        let inbox: std.sync.Channel<Msg> = std.sync.Channel.new(16)
+        let status = tui.run(mut rt, mut state, config, wake, inbox, draw, on, on_event)
+        std.sync.Channel.release(move inbox)
+        terminal.WakeChannel.close(move wake)
+        if status == 0 { 0 } else { 1 }
+    }
+}
+
+test "a click on Add asks for Add" {
+    let app = tui.TestApp.new<Msg>(40, 6)
+    let s = State { n: 3 }
+    let _ = app.draw { mut v => draw(mut s, mut v) }
+    assert app.contains("count: 3")
+    let .Some(i) = app.click(1, 1) else { assert false; return }
+    assert app.rt.view.msgs[i] == Msg.Add
+    assert on(mut s, .Add) is .Redraw
+    assert s.n == 4
+}
