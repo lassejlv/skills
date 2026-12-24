@@ -9,11 +9,13 @@
 
 ## Messages that point somewhere else
 
-Every row was met while building the apps in this skill, or reproduced from an upstream issue, on 0.0.19.
+For automation, `blood --json check` returns rendered strings in `diagnostics`. Project or manifest errors may instead return `error` and `message`. Check the status and shape before iterating.
 
 | You see | It means | Do |
 |---|---|---|
-| `TLS definition ... mismatches non-TLS reference` from `ld` | GNU `ld` and the shipped std archive | install `lld`: [setup.md](setup.md#the-linker) |
+| `sealed_field_read` | a private field belongs to another package | use a public accessor, e.g. `hit.os_path()` for `cli.Hit` |
+| `missing_provider` for `sql.sqlite.Memory` | the layer needs a clock | `provide { std.sys.Clock.Fixed, sql.sqlite.Memory }` |
+| `--frozen checkout differs from the accepted head` | disk edits have yet to sync | verify the [store](packages.md#the-store) and run a normal check in the working copy when sync is intended |
 | `a place this arm binds is used as a value but never raised` | the `e =>` arm still covers several error types | name all but one before it |
 | `expected _ => ?` | `=> ?` on a named arm | `Err { a } => fail Err { a }`, or `_ => ?` |
 | `a catch arm must name its error type` | `.Variant` in a `catch` | `MyError.Variant` |
@@ -52,6 +54,8 @@ A trap ends the program with status 101 and a backtrace; an uncaught failure pri
 | a server that answers only on its own machine | it is bound to loopback, the default: `HOST=0.0.0.0` in `links` |
 | a request that never returns | another handler still busy, or an outgoing call without a timeout |
 
-`dbg(x)` prints the value with its file and line and gives it back, so it fits inside an expression. Remove it before you finish. `blood test --trace NAME` steps a pure test through the VM.
+In native dev builds, `dbg(x)` prints to stderr and returns the value. Release and IR builds evaluate the expression but strip the output (`dbg_in_release`). External dependencies reject it. Use `std.Log` for persistent logging. Pass `std.dbg_site()` directly to a site parameter such as the one in `std.test.expect_at`.
+
+`blood test --trace NAME` steps a pure test through the VM.
 
 When the failure needs a certain input, put that input in a test first. The fix is done when the test turns green, and the test stays.

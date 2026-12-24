@@ -1,5 +1,5 @@
 Package {
     name: "bytesum"
-    toolchain: "0.0.19"
+    toolchain: "0.0.22"
     ffi: Ffi { symbols: ["sum_bytes"] }
 }

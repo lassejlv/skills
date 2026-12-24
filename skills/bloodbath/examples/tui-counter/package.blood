@@ -1,6 +1,6 @@
 Package {
     name: "counter"
-    toolchain: "0.0.19"
+    toolchain: "0.0.22"
     entry: "counter.main"
     deps: [
         Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }

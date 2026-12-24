@@ -11,7 +11,7 @@ app/
   main.blood           main and run: argv, environment, exit status
   journal.blood        one file per concept, all in `namespace app`
   app_tests.blood      tests
-  .blood/              cache: ignored by git, safe to delete
+  .blood/              project store and dependency mounts, ignored by git
 ```
 
 A folder with its own `package.blood` is another package. Folders without one are only folders: every file states its `namespace`, and files that share it see each other. Several packages go under a `workspace.blood` with `Workspace { members: ["app", "pkg/*"] }`.
@@ -20,10 +20,16 @@ A folder with its own `package.blood` is another package. Folders without one ar
 Package {
     name: "stint"
     version: "0.1.0"
-    toolchain: "0.0.19"
+    toolchain: "0.0.22"
     entry: "stint.main"
 }
 ```
+
+## The store
+
+Blood uses `.blood/store` when present, otherwise `.blood/store-main`. An explicit `--db DIR` or `BLOOD_DB` selects a different store. Keep that selection consistent across commands. On the default branch, ordinary checks sync disk edits automatically. `--frozen` rejects a checkout that differs from the accepted head.
+
+When a dependency mount differs from its locked tree, check the selected store, toolchain and lockfile, then run `blood pkg fetch`. Preserve the existing store and reproduce in a fresh checkout if the problem persists.
 
 ## Permissions
 
@@ -47,7 +53,7 @@ A package cannot be both. When you add one that you had granted, delete its gran
 
 `regex`, `toml`, `csv` and `verify` add without questions. Other sources: `blood pkg add github:owner/repo@v1.0.0`, or `../local-lib` inside a workspace. There is no registry; publishing is pushing a git tag.
 
-If a command says a package mount "differs from its locked tree" while the lock has not changed, run `chmod -R u+w .blood && rm -rf .blood` and then `blood pkg fetch` ([#606](https://github.com/anomalyco/blood/issues/606)).
+`.Blood` resolves against the compiler's release tag. The [development skill](https://github.com/anomalyco/blood/tree/dev/skills/blood) lists `pkg/html` and `pkg/mcp`, which are absent from v0.0.22. Check `blood guide packages` and the matching tag before recommending a dependency. For a compiler built from source, follow the guide's `.Git` instructions to match the exact commit.
 
 ## Build and ship
 
@@ -60,7 +66,7 @@ If a command says a package mount "differs from its locked tree" while the lock 
 | older x86-64 CPUs, without AVX2 | `BLOOD_CPU=generic blood build -o app` |
 | smaller | `--opt s --lto full` |
 
-An ordinary Linux binary needs a glibc as new as the one it was linked with: built on Ubuntu 24.04 it starts on Debian 13 and stops on Debian 12 with `GLIBC_2.38 not found`. The musl build is static and avoids the question. `links`, built that way, runs in this image:
+An ordinary Linux binary needs a glibc as new as the one it was linked with: built on Ubuntu 24.04 it starts on Debian 13 and stops on Debian 12 with `GLIBC_2.38 not found`. For a static musl build of `links`, try this image and test it on the target host.
 
 ```text
 FROM alpine:3.20
@@ -79,8 +85,7 @@ A GitHub Actions job (upstream's action reads the `toolchain:` pin; this workflo
 ```text
 steps:
   - uses: actions/checkout@v4
-  - run: sudo apt-get update && sudo apt-get install -y lld
-  - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.19
+  - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.22
   - run: blood check && blood test && blood lint && blood build -o app
 ```
 

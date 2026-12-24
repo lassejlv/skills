@@ -5,7 +5,7 @@
 #   scripts/check-skill.sh docs       only the blocks in SKILL.md and references/
 #   scripts/check-skill.sh examples   only the apps in examples/
 #
-# On a version other than the one SKILL.md names, the first refusal shows what has moved.
+# The examples pin the toolchain. BLOOD_TOOLCHAIN=local tests the compiler on PATH instead.
 # Work happens in a temporary copy, so the skill folder stays clean. Packages are fetched
 # from GitHub on the first run.
 set -uo pipefail
@@ -16,10 +16,23 @@ mode="${1:-all}"
 case "$mode" in all|docs|examples) ;; *) echo "usage: check-skill.sh [docs|examples]" >&2; exit 2 ;; esac
 command -v "$blood" >/dev/null || { echo "blood is not on PATH; see references/setup.md" >&2; exit 2; }
 
-tmp="$(mktemp -d)"
+# Keep the temporary packages out of the caller's store.
+unset BLOOD_DB
+pin="$(awk -F '"' '/toolchain:/ {print $2}' "$skill/examples/links/package.blood")"
+for manifest in "$skill"/examples/*/package.blood; do
+  if [ -z "$pin" ] || [ "$(awk -F '"' '/toolchain:/ {print $2}' "$manifest")" != "$pin" ]; then
+    echo "Missing or inconsistent Blood toolchain pin in $manifest" >&2
+    exit 1
+  fi
+done
+
+tmp="$(mktemp -d)" || exit 1
 cleanup() { chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"; }
 trap cleanup EXIT
 failures=0
+skips=0
+
+skip() { echo "skip  $1"; skips=$((skips + 1)); }
 
 step() {
   local label="$1"; shift
@@ -27,13 +40,23 @@ step() {
   else echo "FAIL  $label"; sed 's/^/      /' "$tmp/out" | head -40; failures=$((failures + 1)); fi
 }
 
-# Prints 1 when the clang Blood will use can compile the LLVM 19 IR that wasm builds emit.
+# Find a compiler that accepts the LLVM 19 IR emitted for wasm.
 wasm_clang() {
   local cc
   for cc in "${BLOOD_CC:-clang}" clang-21 clang-20 clang-19; do
     command -v "$cc" >/dev/null || continue
     [ "$("$cc" -dumpversion | cut -d. -f1)" -ge 19 ] && { echo "$cc"; return; }
   done
+  return 1
+}
+
+wasm_linker() {
+  local lib
+  if [ -n "${BLOOD_WASM_LD:-}" ]; then printf '%s\n' "$BLOOD_WASM_LD"; return; fi
+  command -v wasm-ld && return
+  # Rust ships a wasm-ld driver even on macOS without a separate lld installation.
+  lib="$(rustc --print target-libdir 2>/dev/null)" || return 1
+  [ -x "$lib/../bin/gcc-ld/wasm-ld" ] && echo "$lib/../bin/gcc-ld/wasm-ld"
 }
 
 check_docs() {
@@ -70,10 +93,10 @@ check_app() {
 }
 
 check_links_serves() {
-  LINKS_TOKEN=s3cret LINKS_DB="$tmp/links.db" PORT=18917 "$tmp/links.bin" &
+  HOST=127.0.0.1 LINKS_TOKEN=s3cret LINKS_DB="$tmp/links.db" PORT=18917 "$tmp/links.bin" &
   local pid=$! made=""
   for _ in $(seq 50); do
-    made="$(curl -s -H 'Authorization: Bearer s3cret' localhost:18917/links -d '{"url":"https://blood-lang.org"}')" && break
+    made="$(curl -s --max-time 2 -H 'Authorization: Bearer s3cret' http://127.0.0.1:18917/links -d '{"url":"https://blood-lang.org"}')" && break
     sleep 0.1
   done
   kill -TERM "$pid"; wait "$pid" || return 1
@@ -82,22 +105,28 @@ check_links_serves() {
 
 check_wasm() {
   copy_example wasm-lib
+  step "wasm-lib: blood check" "$blood" check
   step "wasm-lib: blood test" "$blood" test
-  local cc; cc="$(wasm_clang)"
-  if [ -z "$cc" ]; then echo "skip  wasm-lib: build needs clang 19 or newer"; return; fi
-  step "wasm-lib: blood build" env BLOOD_CC="$cc" "$blood" build bytesum --target wasm32-unknown-unknown --emit cdylib -o bytesum.wasm
-  if command -v node >/dev/null; then step "wasm-lib: runs in Node" test "$(node use.mjs bytesum.wasm)" = 528; fi
+  step "wasm-lib: blood lint" "$blood" lint bytesum
+  local cc linker
+  cc="$(wasm_clang)" || { skip "wasm-lib: build needs clang 19 or newer"; return; }
+  linker="$(wasm_linker)" || { skip "wasm-lib: set BLOOD_WASM_LD to wasm-ld"; return; }
+  step "wasm-lib: blood build" env BLOOD_CC="$cc" BLOOD_WASM_LD="$linker" "$blood" build bytesum --target wasm32-unknown-unknown --emit cdylib -o "$tmp/bytesum.wasm"
+  [ -f "$tmp/bytesum.wasm" ] || return
+  command -v node >/dev/null || { skip "wasm-lib: runtime check needs Node"; return; }
+  step "wasm-lib: runs in Node" test "$(node use.mjs "$tmp/bytesum.wasm")" = 528
 }
 
-echo "$("$blood" --version)"
+echo "Launcher: $("$blood" --version) | toolchain: ${BLOOD_TOOLCHAIN:-$pin}"
 [ "$mode" = examples ] || check_docs
 if [ "$mode" != docs ]; then
   check_app stint stint
   STINT_FILE="$tmp/stint.jsonl" step "stint: blood run" "$blood" run -- report
   check_app links links
-  step "links: serves and drains" check_links_serves
+  if [ -x "$tmp/links.bin" ]; then step "links: serves and drains" check_links_serves; fi
   check_app tui-counter counter
   check_wasm
 fi
 echo
-if [ "$failures" -eq 0 ]; then echo "all good"; else echo "$failures failed"; exit 1; fi
+if [ "$failures" -gt 0 ]; then echo "$failures failed"; exit 1; fi
+if [ "$skips" -gt 0 ]; then echo "checks passed with $skips skipped"; else echo "all good"; fi

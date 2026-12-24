@@ -10,7 +10,7 @@ Start from [examples/links](../examples/links): a JSON API on SQLite with a type
 | `main.blood` | settings from the environment, `sql.sqlite.Open`, listening, draining on SIGTERM |
 | `links_tests.blood` | the router and the generated client over `sql.sqlite.Memory` |
 
-Copy `package.blood` with it: `http` needs five lines of `caps` and `grants`, which [packages.md](packages.md#permissions) explains.
+Copy the manifest and lockfile together. Review the [capabilities and grants](packages.md#permissions) before adding the dependencies to an existing app.
 
 ## Routes
 
@@ -200,7 +200,7 @@ pub fn transfer(from: i64, to: i64, cents: i64) needs { sql.Db } fails { sql.Err
 }
 
 test "money moves whole or not at all" {
-    provide { sql.sqlite.Memory } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
         sql.exec_script("CREATE TABLE accounts(id INTEGER PRIMARY KEY, owner TEXT NOT NULL, cents INTEGER NOT NULL CHECK (cents >= 0))")?
         let _ = sql"INSERT INTO accounts(owner, cents) VALUES ('ada', 100), ('bo', 0)".exec()?
         transfer(1, 2, 60)?
@@ -218,6 +218,7 @@ test "money moves whole or not at all" {
 - `tx_write` takes the write lock before it reads, so a check followed by an insert in one block is safe against another request doing the same. Inside it use `tx.scalar_opt<T>(sql"..")`, `tx.returning_one<T>(sql"..")` and `tx.exec(sql"..")`. Give the refusal its own small enum, `fail` it in the block, and map it outside.
 - `query_as` answers a `Vec`, `query_opt` an `Option`, `query_one` fails on none, `scalar<T>` reads one value, `exec` counts changed rows. A write with `RETURNING` uses `returning_one` or `returning_opt`.
 - `sql.migrate(MIGRATIONS)` applies what is missing and refuses an edited migration. Add new ones; leave old ones alone.
+- `sql.sqlite.Memory` needs a clock. Use `std.sys.Clock.Fixed` for timeless tests or `std.sys.Clock.Test` to advance time. For file-backed SQLite, a custom `Fs` layer must report real file IDs and link counts. The default `Stat.nlink` of zero can cause writable opens to fail with `Io`.
 - SQLite here is `bsqlite`, a reimplementation: no `WITH RECURSIVE`, no `RIGHT`/`FULL` joins, limited full-text search. PostgreSQL is `sql.pg`, which this skill has not been tested against.
 
 ## Before it faces the internet

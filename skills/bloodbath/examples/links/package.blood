@@ -1,7 +1,7 @@
 Package {
     name: "links"
     version: "0.1.0"
-    toolchain: "0.0.19"
+    toolchain: "0.0.22"
     entry: "links.main"
     deps: [
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }

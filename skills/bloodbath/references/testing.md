@@ -10,7 +10,7 @@
 | `blood check` | types and ownership everywhere | link-time refusals such as `generic_in_concrete` |
 | `blood build` | it links | whether it works: run it |
 
-`blood test` caches verdicts and reruns what changed. Exit status 2 means nothing matched the name you gave.
+Use `blood test -k TEXT --list` to check a filter. A source file target selects sibling tests and direct callers first. Use `--all-reaching` to widen coverage, then run the full suite before shipping. Zero matches exit 2. `blood test --failed` reruns failures. Reserve `--update` for intentional source changes.
 
 ## Test the program without the machine
 
@@ -22,7 +22,7 @@ Put everything `main` does behind `run(options)` with `needs`, and drive it with
 | `std.sys.Stdio` | `std.sys.Stdio.Capture` | `.stdout_text()?`, `.stderr_text()?`, `.feed_text("stdin")` |
 | `std.sys.Clock` | `std.sys.Clock.Test` | `.advance(std.time.seconds(5))` |
 | `std.sys.Env` | `std.sys.Env.Fixed(move map)`, `.Empty` | |
-| `sql.Db` | `sql.sqlite.Memory` | |
+| `sql.Db` | `std.sys.Clock.Fixed, sql.sqlite.Memory` | The database layer needs a clock. |
 | `http.Client` | `http.Client.Stub(..)` | [http.md](http.md#calling-other-services) |
 | `std.tasks.Tasks` | `std.tasks.Tasks.Deterministic` | [concurrency.md](concurrency.md#test-it) |
 
@@ -99,7 +99,7 @@ test "what is written comes back" (seed: u64) {
 }
 ```
 
-`blood test --seeds 0:500` widens the search. After a failure, replay the token on the `reduced:` line; the printed `rerun:` command carries the original, larger input ([#703](https://github.com/anomalyco/blood/issues/703)). For state machines and linearizability there is `verify` (`blood pkg add verify --test`).
+`blood test --seeds 0:500` widens the search. On 0.0.22, the printed `rerun:` command replays the reduced case. To investigate the original input, pass the `original:` token to `blood test --replay TOKEN`. For state machines and linearizability there is `verify` (`blood pkg add verify --test`).
 
 ## Habits
 
@@ -107,4 +107,4 @@ test "what is written comes back" (seed: u64) {
 - A test title shares the namespace with functions: `test "parse"` beside `fn parse` is `duplicate_definition`. Titles are sentences.
 - Assert the failure too: `assert (try f(x)) is .Err(MyError.Bad { .. })`.
 - `assert a == b` prints both sides, so prefer it to `assert ok`.
-- `dbg(x)` prints to stderr from anywhere, `--show-output` shows passing tests' output, and `-k text` picks tests by name.
+- In native dev builds, `dbg(x)` prints to stderr, `--show-output` shows passing tests' output, and `-k text` picks tests by name.

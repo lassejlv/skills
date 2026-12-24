@@ -90,8 +90,9 @@ test "the deadline cuts in" {
 }
 ```
 
-## Limits in 0.0.19
+## Limits
 
+- On WebAssembly, `PoolTasks` runs inline with one worker. Avoid blocking on a channel that needs another task to make progress.
 - Cancelling wakes `std.tasks.sleep` and flag waits. It does **not** wake a blocking socket call or `Channel.recv` ([#571](https://github.com/anomalyco/blood/issues/571)): set a socket or client timeout, or close the channel.
 - Many `race`, `all` or `with_timeout` blocks in one function can pass `check` and fail `build` with `UseUninit` ([#581](https://github.com/anomalyco/blood/issues/581)). One per function avoids it.
 - Workers reach only `shareable` services. Database handles are not among them: do the SQL outside `par_map`.

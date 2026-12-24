@@ -6,7 +6,7 @@ priv fn post_json(path: str, body: str) -> http.TestReq {
 }
 
 test "create, follow, list and remove through the router, without a socket" {
-    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, std.sys.Stdio.Null } {
         let _ = migrate()?
         provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
             let srv = http.TestServer.new()?
@@ -27,7 +27,7 @@ test "create, follow, list and remove through the router, without a socket" {
 }
 
 test "bad input is the caller's fault" {
-    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, std.sys.Stdio.Null } {
         let _ = migrate()?
         provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
             let srv = http.TestServer.new()?
@@ -39,7 +39,7 @@ test "bad input is the caller's fault" {
 }
 
 test "writing takes the token, reading does not" {
-    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, std.sys.Stdio.Null } {
         let _ = migrate()?
         provide { LinksInSql, Links.App, http.Exchange.FromApp, WriteToken(move "s3cret") } {
             let srv = http.TestServer.new()?
@@ -53,7 +53,7 @@ test "writing takes the token, reading does not" {
 }
 
 test "the generated client reaches the same handlers" {
-    provide { sql.sqlite.Memory, std.sys.Stdio.Null } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, std.sys.Stdio.Null } {
         let _ = migrate()?
         provide { LinksInSql, Links.App, http.Call.Loopback } {
             let client = Links.Client { base: "http://local" }
@@ -66,7 +66,7 @@ test "the generated client reaches the same handlers" {
 }
 
 test "migrating twice applies nothing the second time" {
-    provide { sql.sqlite.Memory } {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
         assert migrate()? == 1
         assert migrate()? == 0
     }

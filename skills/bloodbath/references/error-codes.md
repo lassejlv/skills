@@ -1,6 +1,6 @@
 # Checker error codes
 
-Copied from `skills/blood/references/errors.md` in Blood v0.0.19 ([MIT, credit](../THIRD-PARTY.md)). The installed compiler carries its own version's copy in `share/skill/references/errors.md`. Messages that mislead are in [debugging.md](debugging.md).
+Copied from `skills/blood/references/errors.md` in Blood v0.0.22 ([MIT, credit](../THIRD-PARTY.md)). The installed compiler carries its own version's copy in `share/skill/references/errors.md`. Messages that mislead are in [debugging.md](debugging.md).
 
 | Code | Raised when | Fix |
 |---|---|---|
@@ -94,5 +94,5 @@ Copied from `skills/blood/references/errors.md` in Blood v0.0.19 ([MIT, credit](
 | `test_engine_unavailable` | the selected engine cannot run this test | drop `--engine` to let the runner choose, or use `--engine vm` for tape and fiber tests |
 | `blanket_impl` | a blanket `impl<T> Trait for T` (bounded or not) is declared; it would overlap every other impl of the trait | write a helper `fn Trait.helper<T: Bound>(x: T)` or a default trait method; `impl<T> Trait for Vec<T>` keeps a head and is fine |
 | `privacy_violation` | code outside a type's package, namespace or realm constructs, matches or calls a `priv` or `linear` sealed member | use a `pub` constructor or helper in the type's own home namespace |
-| `sealed_field_read` | a read of a sealed field from outside the type's realm | read it through a `pub` method in the type's namespace |
+| `sealed_field_read` | a private field read without the declaring package's authority or the std/compiler bridge | read it through a `pub` method in the type's namespace |
 | `dbg_in_external` | an external dependency calls `dbg` or `std.dbg` | remove the debug call, or accept `needs { std.Log }` and log through `std.Log` |

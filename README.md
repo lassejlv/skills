@@ -327,8 +327,8 @@ skills/build-rune-apps/scripts/validate_reference_app.sh
 
 The same checks run in GitHub Actions on pull requests and pushes to `main`.
 
-The Blood skill compiles its own examples. This needs a Blood compiler and does
-not run in GitHub Actions:
+Run Bloodbath's documentation and example checks locally with Blood and Clang.
+The WebAssembly build needs Clang 19+ and `wasm-ld`. Node runs the resulting module.
 
 ```sh
 skills/bloodbath/scripts/check-skill.sh
@@ -435,7 +435,7 @@ skills/bloodbath/scripts/check-skill.sh
   checks for misplaced complexity, explaining onboarding, sidebar-only
   navigation, and design with no position.
 - `bloodbath`: Build, test, debug, review and ship apps in the Blood language,
-  checked against Blood 0.0.19. Four complete apps to copy (CLI, HTTP API on
+  checked against Blood 0.0.22. Four complete apps to copy (CLI, HTTP API on
   SQLite, terminal UI, WebAssembly), guides from installation to a static binary,
   what Blood can't do yet, and a script that compiles every example to show what
   a newer version has changed.

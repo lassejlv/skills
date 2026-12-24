@@ -1,15 +1,13 @@
 # Third-party material
 
-Parts of this skill are copied or adapted from [Blood](https://github.com/anomalyco/blood) v0.0.19, commit `2d107f137191b2c89b36998034017627a48fbf34`:
+This skill uses material from [Blood v0.0.22](https://github.com/anomalyco/blood/tree/0d07ddcf89721ce27cff19f8a346029fc0f28937/skills/blood) and the [Blood development branch at `625e8c74`](https://github.com/anomalyco/blood/tree/625e8c74f8938a2f727e59770f5039bdccac9a8c/skills/blood).
 
-| Here | From |
+| Here | Upstream source |
 |---|---|
-| `references/std.md` | the generated `std` card in `skills/blood/SKILL.md`, unchanged |
-| `references/error-codes.md` | the table in `skills/blood/references/errors.md`, unchanged |
-| "Write this, not that" in `references/language.md` | the table of that name in `skills/blood/SKILL.md`, adapted |
-| the clone table in `references/performance.md` | `skills/blood/references/traps.md`, adapted |
-
-It is used under this license:
+| `references/std.md` | Generated `guide-std` card in `skills/blood/SKILL.md` on `dev`, unchanged |
+| `references/error-codes.md` | Diagnostic table in `skills/blood/references/errors.md` in v0.0.22, unchanged |
+| Syntax table in `references/language.md` | Adapted from `skills/blood/SKILL.md` |
+| Clone table in `references/performance.md` | Adapted from `skills/blood/references/traps.md` |
 
 ```text
 MIT License

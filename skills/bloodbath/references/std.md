@@ -1,12 +1,12 @@
 # Everyday `std` signatures
 
-Copied from `skills/blood/SKILL.md` in Blood v0.0.19 ([MIT, credit](../THIRD-PARTY.md)). With a compiler at hand, `blood guide std` prints the same card for the version installed, and `blood map --sig 'std.time.*'` prints a whole module.
+From the [upstream Blood skill](../THIRD-PARTY.md) on `dev`. This card includes `Vec.filled` and process helpers available in 0.0.22. Check other versions with `blood guide std` and `blood map --sig 'std.time.*'`.
 
 Parameters borrow unless marked `mut` or `move`.
 
 ```text
 Blood std (exact sigs; params borrow unless mut/move; `blood map --sig std/FILE.blood`)
-CLI: provide { std.sys.Host } { let a = std.os.args(); let b = std.bytes.Bytes.new(); let s = try { if a.len() > 0 { std.sys.Fs.read_text(a[0])? } else { while std.sys.Stdio.read_in(mut b)? > 0 {}; b.to_str()? } } catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" } }
+CLI: pub fn main() fails { std.sys.IoError, std.Malformed } { provide { std.sys.Host } { let a = std.os.args(); let s = if a.len() > 0 { std.sys.Fs.read_text(a[0])? } else { std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()? }; std.sys.Stdio.write_out(s)? } }
 str/std.text ("$x" "${e}"; .clone()->str; s[a..b]->view str traps utf8_boundary; see .chars()/.floor_char_boundary):
   .len()->u64 .byte(u64)->u8 .is_empty()->bool .starts_with(str)->bool .ends_with(str)->bool .contains(str)->bool
   .find(str)/.find_from(str,u64)->u64 fails { NotFound } mut .push(str)
@@ -20,7 +20,7 @@ std.bytes.Bytes (auto-borrows [u8]; std.bytes.of_str(str)->Vec<u8>):
   mut: .push_u{16,24,32,64}_{le,be} (raw bytes) .clear() .slice_mut(u64,u64)->[u8]
   .to_str()->str fails { Malformed } | Bytes.into_vec(move b:Bytes)->Vec<u8>
 std.Vec<T> (prelude, no std.collections; auto-borrows [T]; v[i] traps):
-  [] Vec.new<T>()->Vec<T> Vec.with_capacity<T>(u64)->Vec<T> .len()->u64 .is_empty()->bool .contains(T)->bool
+  [] Vec.new<T>()/Vec.with_capacity<T>(u64)/Vec.filled<T>(u64,move T)->Vec<T> .len()->u64 .is_empty()->bool .contains(T)->bool
   mut: .push(move x:T) .pop()->T fails { NotFound } .clear() .sort() .sort_by((T,T)->Ordering fails E) fails E
   .get(u64)->T fails { NotFound } .get_view(u64)->Option<view T> .get_cloned(u64)->Option<T>
   .slice(u64,u64)->Vec<T> .view_of()->[T] .items.slice_mut(u64,u64)->[T]
@@ -38,12 +38,13 @@ Option<T> & Result<T,E> (try { f()? } catch { E{..}=>.. }; try f()->Result<T,E>)
 std.sys.Fs (needs { std.sys.Fs }; in Host; all fail { std.sys.IoError }):
   read_text(str)->str fails { std.sys.IoError, Malformed } read(str)->Vec<u8> write(str,Vec<u8>) std.sys.write_text(str,str)
   list(str)->Vec<std.sys.DirEntry> exists(str)->bool make_dir_all(str) open(str,std.sys.OpenHow)->std.os.Fd close(move fd:std.os.Fd)
-std.sys.Stdio/Env (in Host) | std.os (Libc NOT in Host):
-  Stdio: read_in(mut b:std.bytes.Bytes)->u64 fails { std.sys.IoError } (0=EOF) write_out([u8]) fails { std.sys.IoError } eprintln(str)
+std.sys.Stdio/Env/Process (in Host) | std.os (Libc NOT in Host):
+  Stdio: eprintln(str) | fails { std.sys.IoError }: read_in(mut std.bytes.Bytes)->u64 (0=EOF) write_out([u8])
   Env: var(str)->Option<str> arg(u64)->Option<str>
+  Process: run(std.sys.command(str))->std.sys.Output fails { std.sys.IoError, std.sys.Nonzero } | std.sys.spawn_io doesn't wait
   std.os: args()->Vec<str> needs { std.sys.Env } | print/eprint(str) needs { std.os.Libc } fails { std.os.Errno } | env(str)->str needs { std.sys.Env } fails { NotFound }
 std.json (@derive(std.Json)): encode<T:std.Json>(T)->str decode<T:std.Json>(str)->T fails { std.json.Bad }
-  Cursor.new([u8])->Cursor .field(str)->Cursor fails { std.json.Bad } .as_u64()->u64 fails { std.json.Bad }
+  Cursor.new([u8])->Cursor | fails { std.json.Bad }: .field(str)->Cursor .as_u64()->u64
   format_pretty(str)/format_pretty_with(str,PrettyOptions)->str fails { std.json.Bad } encode_pretty_into<T:std.Json>(T,PrettyOptions,mut std.bytes.Bytes)
   push_str_with(mut std.bytes.Bytes,str,PutStrOptions) PrettyOptions{indent:u64=2,max_output:u64=0} PutStrOptions{escape_del:bool=false,escape_non_ascii:bool=false}
 std.path: join(str,str)->str parent(str)->str fails { NotFound } normalize(str)->str relative(base:str,p:str)->str OsPath.from_str(str)->OsPath | cli.RawOperand

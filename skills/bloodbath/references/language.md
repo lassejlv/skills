@@ -18,7 +18,7 @@ Adapted from Blood's own skill ([credit](../THIRD-PARTY.md)).
 | `f(mut x)`, `f(move x)`; a dot call adds the receiver's `mut` itself | `f(x)` for a `mut` or `move` parameter |
 | `fn f(x: T) -> U needs { S } fails { E }` | `needs` or `fails` before `-> U` |
 | `f()?`, `f() ?? fallback`, `f() catch { e => .. }` | an ignored failure |
-| `"hi $name (${n + 1})"`, `s.push(t)` | `+` on `str`, `format!` |
+| `"hi $name (${user.age + 1})"`, `s.push(t)` | `+` on `str`, `format!` |
 | `x.to_u64()` | `x as u64` |
 | `xs.filter { x => x.ok }` | `\|x\| x.ok`, `xs.iter()` |
 | `if xs.any({ x => x > 0 }) { .. }`: parentheses in a header | `if xs.any { x => x > 0 } { .. }` |
@@ -26,9 +26,11 @@ Adapted from Blood's own skill ([credit](../THIRD-PARTY.md)).
 | `@derive(Copy, Eq, Show)`; `.clone()` is built in | `@derive(Clone)` |
 | `pub` on what others use, `priv` on the rest | bare items, which are public today |
 | `//` and `///` | `/* */` |
-| `std.os.args()[0]` is the first argument | `[1]` |
+| `std.os.args()[0]` is the first user argument | treating slot zero as the executable name |
 
 ## Ownership
+
+A `priv` field can be read across namespaces within its package. From another package, use a public accessor such as `hit.os_path()` on `cli.Hit`. Direct reads now fail with `sealed_field_read`.
 
 A parameter borrows unless it says otherwise, and the call repeats what the parameter says.
 
@@ -90,7 +92,9 @@ pub enum ConfigError { Missing(str), BadPort { text: str } }
 
 pub fn port(settings: Map<str, str>) -> u16 fails { ConfigError } {
     let text = settings.get("port") catch { _ => fail .Missing("port") }
-    let n = std.num.parse_u64(text) ?? 0
+    let n = std.num.parse_u64(text) catch {
+        std.Malformed { .. } | std.Overflow {} => fail .BadPort { text },
+    }
     if n == 0 || n > 65535 { fail .BadPort { text } }
     n.to_u16()
 }
@@ -105,6 +109,10 @@ pub fn port_or_default(settings: Map<str, str>) -> u16 {
 test "every way it fails" {
     let settings: Map<str, str> = Map.new()
     assert (try port(settings)) == .Err(.Missing("port"))
+    settings.insert("port", "abc")
+    assert (try port(settings)) is .Err(ConfigError.BadPort { .. })
+    settings.insert("port", "18446744073709551616")
+    assert (try port(settings)) is .Err(ConfigError.BadPort { .. })
     settings.insert("port", "70000")
     assert (try port(settings)) is .Err(ConfigError.BadPort { .. })
     settings.insert("port", "9000")
@@ -114,7 +122,8 @@ test "every way it fails" {
 
 - `try f()` gives a `Result` when `f` has **one** error type. With several, catch them, or write `let x: Option<T> = try f()` to drop them. `f()?` passes the failure up. In a `test`, `?` fails the test and needs no `fails` row.
 - `catch` arms carry the type's name, `ConfigError.Missing(_)`; the leading-dot form is for `match`. The last arm can be `_ => ?` (pass the rest on) or `e => ..`.
-- `e => std.text.show(e)` compiles only when **one** error type is left for it. With two or more, name the others first; otherwise you get "a place this arm binds is used as a value but never raised". `=> ?` belongs to `_` alone: to rethrow a named one, write `std.sys.IoError { kind, path } => fail std.sys.io(kind, path)`.
+- Join patterns with `|` when they bind the same names, even across error types. The port parser handles malformed input and overflow together.
+- A final `e => fail e` can rethrow multiple remaining error types. To inspect or print `e`, narrow it to one type first.
 - An enum has no arm of its own, only its variants do: to pass one on beside another error, list them (`Refusal.Taken => fail .Overlap`) and let `e =>` take what is left.
 - `blood lint` fails on `catch { _ => return .None }`. Name what you expect: `std.NotFound {} => return .None`, `std.Malformed { .. } => return .None`.
 - `assert x is .Ok(t)` alone is refused. Write `.Ok(_)`, or use the name: `assert x is .Ok(t) && t == 1`.
@@ -222,6 +231,7 @@ test "text" {
     let line = "  level=warn msg=disk full  "
     let pair = std.text.split_once(line.trim(), " ")?
     assert pair.before == "level=warn" && pair.after == "msg=disk full"
+    assert "${pair.before}!" == "level=warn!"
     assert "a,b,,c".split(",").len() == 4
     assert std.text.join(["a", "b"], "/") == "a/b"
     assert std.text.upper("abc") == "ABC"
@@ -289,7 +299,7 @@ test "collections" {
 
 ## Closures and generics
 
-A closure is written where it is passed. It cannot be kept in a local or a field.
+Pass a closure directly to its caller. It cannot be kept in a local or a field. In an `if`, `while`, `match` or `for` header, parenthesize the call or the callback, as in `if (xs.any { x => x > 0 }) { .. }`. For a zero-argument callback use `retry() { .. }`.
 
 ```blood
 pub fn retry<T: std.Clone>(times: u64, attempt: u64 -> Option<T>) -> Option<T> {

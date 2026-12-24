@@ -136,7 +136,7 @@ test "a missing file is named on stderr" {
 }
 ```
 
-In a real program `count_main` is called `main` and named in `package.blood` as `entry: "count.main"`. A `main` that lists services in `needs` gets the live ones without a `provide`.
+In a real program rename `count_main` to `main` and set `entry: "count.main"` in `package.blood`. A public, parameterless, non-generic `main` in the root package can receive default host layers for its `needs` within the manifest's capabilities. Helpers must declare their own `needs`. Provide custom layers explicitly.
 
 - `read_input` holds everything in memory. For big input read line by line: `std.io.FdLineReader` over `std.sys.Fs.open(path, .Read)?`, `std.io.StdinLineReader` for standard input, each with `next_line()?` until `.None`.
 - Aligned columns: `rg 'column_widths|push_row|push_pad' std.sig`.
@@ -173,4 +173,4 @@ test "sort runs" {
 }
 ```
 
-Arguments go straight to the program: no shell, so nothing to quote.
+Pass each argument separately, without shell quoting. `std.sys.Process.run` waits for the child and captures output. For streaming, `std.sys.spawn_io` returns a live child. Manage its pipes and wait for it explicitly.

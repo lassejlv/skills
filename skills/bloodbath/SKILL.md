@@ -1,28 +1,21 @@
 ---
 name: bloodbath
-description: Build, test, debug, review and ship apps in Blood (blood-lang.org), from an empty folder to a running binary. Use when a task touches `.blood` files or a `package.blood`, when someone wants a CLI, HTTP service, terminal UI or WebAssembly module written in Blood, or when a Blood compiler error needs decoding.
+description: Build, test, debug, review and ship apps in the Blood language. Use for .blood files, package.blood, workspace.blood, Blood compiler diagnostics, or a CLI, HTTP service, terminal UI or WebAssembly module written in Blood.
 ---
 
 # Bloodbath
 
-Blood is a young native language: ownership without lifetimes, effects in the signature, no garbage collector. You have not seen much of it, and what you remember may be another version. So the **compiler is the authority**: copy a shape that compiles, change it a little at a time, and look names up instead of guessing.
-
-Checked against **Blood 0.0.19** (22 December 2026). Every `blood` block here and every app in `examples/` goes through that compiler with `scripts/check-skill.sh`.
+The examples and runnable snippets target **Blood 0.0.22**. Blood changes quickly. Trust the project's pinned compiler and its `blood guide` over remembered syntax.
 
 ## 1. Toolchain
 
-```sh
-export PATH="$HOME/.blood/bin:$PATH"; blood --version; command -v ld.lld
-```
+Run `blood --version` and inspect `workspace.blood` or the standalone `package.blood` for `toolchain:`. The launcher can report a different version from the one a project uses. See [setup.md](references/setup.md) for installation, upgrades and [checking the examples](scripts/check-skill.sh).
 
-- **`blood` is missing, or this is Linux without `lld`:** read [setup.md](references/setup.md). Without `lld`, 0.0.19 fails to link tests with a "TLS definition mismatches" error that has nothing to do with your code.
-- **The version is not 0.0.19:** the installed compiler wins over this skill. Run `scripts/check-skill.sh` to see what has moved, and read [setup.md](references/setup.md#another-version).
-
-Done when `blood new hello && cd hello && blood check && blood test && blood build && blood run` succeeds.
+Work from the package or workspace. By default, Blood syncs edits into its store when you run a check or test. If the project uses `--db`, `BLOOD_DB` or `--frozen`, check [how the store is selected](references/packages.md#the-store) before diagnosing stale results.
 
 ## 2. Shape
 
-Find the app in the table, copy its example out of this skill, and read the matching reference before writing.
+For a new app, start with the closest example or use `blood new NAME` (`--lib` for a library, `--workspace` for several packages). For existing code, follow its layout and use the examples as references.
 
 | Building | Copy | Read |
 |---|---|---|
@@ -32,9 +25,9 @@ Find the app in the table, copy its example out of this skill, and read the matc
 | a WebAssembly module or C library | [examples/wasm-lib](examples/wasm-lib) | [targets.md](references/targets.md#webassembly) |
 | a desktop window | none | [targets.md](references/targets.md#desktop) |
 
-Pre-alpha means pre-alpha: the cryptography and TLS are unaudited, and any release may break the code. If the user is heading for production, or wants something listed under [not possible yet](references/targets.md#not-possible-yet-or-not-wise), tell them now.
+Blood is pre-alpha. Cryptography and TLS are unaudited, and any release may break the code. If the user is heading for production, or wants something listed under [not possible yet](references/targets.md#not-possible-yet-or-not-wise), tell them now.
 
-After copying, replace the example's name in `package.blood` (`name`, `entry`), in every `namespace` line, in file names and in `.gitignore`. Where there is a `package.lock`, run `blood pkg fetch`. `name`, `namespace` and the part of `entry` before `.main` are the same word. Done when the renamed copy passes `blood check` and `blood test`, before any feature of yours is in it.
+If you copy an example, replace the example's name in `package.blood` (`name`, `entry`), in every `namespace` line, in file names and in `.gitignore`. In a workspace, keep the toolchain pin on the workspace. Fetch locked dependencies with `blood pkg fetch`. Check the renamed copy with `blood check` and `blood test`.
 
 ## 3. Build it
 
@@ -46,7 +39,7 @@ Work in slices that each end in a passing test: the types, then the pure functio
 4. Run `blood test`. On a refusal fix the first one, following its `hint:`. When a hint does not settle it: [debugging.md](references/debugging.md).
 5. Keep `main` to four things: read the settings, provide the live layers, call `run`, turn the result into an exit status.
 
-Before writing a parser, client or data structure, look for it: `blood guide std`, then `blood guide packages`.
+Check `blood guide std` and `blood guide packages` before building a parser or client. Use `blood map --sig 'std.text.*'` for signatures and `blood show --expanded NAME` to inspect a derive.
 
 ### Rules that catch everyone
 
@@ -55,9 +48,9 @@ Before writing a parser, client or data structure, look for it: `blood guide std
 - No imports: full paths (`std.json.decode`), and a bare name only for the prelude (`Vec`, `Map`, `Option`, `Result`).
 - `.Some(x)` and `.None` as values. In a `catch`, the type's name too: `MyError.Gone => ..`.
 - `let x = v[i]` is a **copy**. Change an element through its place: `v[i].done = true`.
-- `f()?` passes a failure on, `f() ?? d` replaces it, `f() catch { .. }` handles it. `v[i]`, `a - b` and `a / b` trap.
-- A closure is written where it is passed, `xs.filter { x => x.ok }`, and gets parentheses in an `if`, `while` or `for` header.
-- Text is `"$name (${n + 1})"`. Conversions are `x.to_i64()`.
+- `f()?` passes a failure on, `f() ?? d` replaces it, `f() catch { .. }` handles it. Bounds errors, unsigned underflow and integer division by zero trap.
+- A closure is written where it is passed, `xs.filter { x => x.ok }`, and gets parentheses in an `if`, `while`, `match` or `for` header.
+- Use `"$name"` for a variable and `"${user.name}"` for a field. `"$user.name"` appends the literal text `.name`.
 
 [language.md](references/language.md) has the rest, with examples that compile.
 
@@ -67,7 +60,7 @@ Before writing a parser, client or data structure, look for it: `blood guide std
 blood test && blood check && blood lint NAMESPACE && blood build
 ```
 
-All four, because each misses something: `test` passes while an untested `main` does not type-check, `check` passes code that `build` refuses, and `lint` fails on a warning but exits 0 on advice, so read what it prints.
+Use the package namespace for `NAMESPACE`. Build the intended target (see [targets.md](references/targets.md) for libraries). Tests can miss an untested `main`, and type checking can miss link errors. Read lint advice even on exit 0.
 
 Then **use the thing**. Run the binary the way a person would, including one wrong input and one missing file, and check the exit status. For a server, send requests with `curl`, stop it with SIGTERM, start it again and see that the data is still there.
 
@@ -75,7 +68,7 @@ Done when all of that has happened and you can say what you saw. To ship it as a
 
 ## Reviewing Blood code
 
-Run the finish gate first; the compiler finds the ordinary mistakes. Then look for what it lets through:
+Use the checks above where applicable. Review for these problems too.
 
 - a `let x = v[i]` that is changed afterwards
 - a secret compared with `==` instead of `std.crypto.ct_eq`
